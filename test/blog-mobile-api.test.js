@@ -34,34 +34,34 @@ describe('blog mobile API — pagination helpers', () => {
 });
 
 describe('blog mobile API — listBlogs', () => {
-  const sampleRows = [
-    {
-      id: 3,
-      title: 'C',
-      slug: 'c',
-      excerpt: 'excerpt c',
-      featured_image: null,
-      featured_image_variants: null,
-      published_at: new Date('2026-03-01T00:00:00Z'),
-      created_at: new Date('2026-03-01T00:00:00Z'),
-      estimated_reading_time: 5,
-      category_name: 'PEMF',
-      category_slug: 'pemf',
-    },
-    {
-      id: 2,
-      title: 'B',
-      slug: 'b',
-      excerpt: 'excerpt b',
-      featured_image: '/uploads/blog/a.jpg',
-      featured_image_variants: null,
-      published_at: new Date('2026-02-01T00:00:00Z'),
-      created_at: new Date('2026-02-01T00:00:00Z'),
-      estimated_reading_time: 3,
-      category_name: null,
-      category_slug: null,
-    },
-  ];
+  const olderRow = {
+    id: 2,
+    title: 'B',
+    slug: 'b',
+    excerpt: 'excerpt b',
+    featured_image: '/uploads/blog/a.jpg',
+    featured_image_variants: null,
+    published_at: new Date('2026-02-01T00:00:00Z'),
+    created_at: new Date('2026-02-01T00:00:00Z'),
+    estimated_reading_time: 3,
+    category_name: null,
+    category_slug: null,
+  };
+  const newerRow = {
+    id: 3,
+    title: 'C',
+    slug: 'c',
+    excerpt: 'excerpt c',
+    featured_image: null,
+    featured_image_variants: null,
+    published_at: new Date('2026-03-01T00:00:00Z'),
+    created_at: new Date('2026-03-01T00:00:00Z'),
+    estimated_reading_time: 5,
+    category_name: 'PEMF',
+    category_slug: 'pemf',
+  };
+  /** Ascending publish order (oldest first). */
+  const sampleRows = [olderRow, newerRow];
 
   function mockDb(rowsSequence) {
     let call = 0;
@@ -81,15 +81,15 @@ describe('blog mobile API — listBlogs', () => {
     assert.equal(out.limit, 1);
     assert.equal(out.has_more, true);
     assert.ok(out.next_cursor);
-    assert.equal(out.blogs[0].slug, 'c');
+    assert.equal(out.blogs[0].slug, 'b');
   });
 
   it('uses cursor on second page without duplicates', async () => {
-    const db = mockDb([[sampleRows[1]]]);
-    const first = encodeCursor(sampleRows[0]);
+    const db = mockDb([[newerRow]]);
+    const first = encodeCursor(olderRow);
     const out = await listBlogs(db, { limit: 10, cursor: first });
     assert.equal(out.blogs.length, 1);
-    assert.equal(out.blogs[0].id, 2);
+    assert.equal(out.blogs[0].id, 3);
     assert.equal(out.has_more, false);
   });
 

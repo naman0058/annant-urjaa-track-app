@@ -14,7 +14,7 @@ const LIST_SELECT = `
 `;
 
 function listCacheKey({ page, limit, q, categorySlug }) {
-  return `list:${page}:${limit}:${categorySlug || ''}:${q || ''}`;
+  return `list:asc:${page}:${limit}:${categorySlug || ''}:${q || ''}`;
 }
 
 async function countPublishedPublic(db, { q, categorySlug } = {}) {
@@ -69,7 +69,7 @@ async function listPublishedPublic(db, options = {}) {
     FROM blog_posts p
     LEFT JOIN blog_categories c ON c.id = p.category_id
     WHERE ${where.join(' AND ')}
-    ORDER BY p.is_featured DESC, COALESCE(p.published_at, p.created_at) DESC
+    ORDER BY COALESCE(p.published_at, p.created_at) ASC, p.id ASC
     LIMIT :limit OFFSET :offset
     `,
     params

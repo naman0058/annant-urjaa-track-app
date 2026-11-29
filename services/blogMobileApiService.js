@@ -2,7 +2,7 @@
 
 const { blogAiConfig } = require('../config/blogAiConfig');
 const blogRepository = require('./blogRepository');
-const { buildResponsiveImage } = require('../utils/blogImageView');
+const { buildResponsiveImage, pickImageUrlForContext } = require('../utils/blogImageView');
 const { sanitizePublicHtml } = require('../utils/sanitizePublicHtml');
 
 const DEFAULT_LIMIT = 10;
@@ -72,13 +72,26 @@ function decodeCursor(cursor) {
   }
 }
 
-function pickThumbnailUrl(row, base) {
-  const built = buildResponsiveImage({
-    featured: row.featured_image,
-    variants: row.featured_image_variants,
-    siteBase: base,
-  });
-  return built?.src || null;
+function pickListThumbnailUrl(row, base) {
+  return (
+    pickImageUrlForContext({
+      featured: row.featured_image,
+      variants: row.featured_image_variants,
+      siteBase: base,
+      context: 'list',
+    }) || null
+  );
+}
+
+function pickDetailFeaturedUrl(post, base) {
+  return (
+    pickImageUrlForContext({
+      featured: post.featured_image,
+      variants: post.featured_image_variants,
+      siteBase: base,
+      context: 'detail',
+    }) || null
+  );
 }
 
 function mapCategory(row) {
@@ -87,7 +100,8 @@ function mapCategory(row) {
 }
 
 function mapListRow(row, base) {
-  const thumb = pickThumbnailUrl(row, base);
+  const thumb = pickListThumbnailUrl(row, base);
+  const heroPreview = pickDetailFeaturedUrl(row, base) || thumb;
   const pub = row.published_at || row.created_at;
   return {
     id: row.id,
@@ -95,7 +109,7 @@ function mapListRow(row, base) {
     slug: row.slug,
     excerpt: row.excerpt || '',
     thumbnail_url: thumb,
-    featured_image_url: thumb,
+    featured_image_url: heroPreview,
     category: mapCategory(row),
     published_at: pub ? new Date(pub).toISOString() : null,
     reading_time_minutes: row.estimated_reading_time ?? null,
@@ -123,10 +137,10 @@ async function listBlogs(db, { limit: limitRaw, cursor } = {}) {
   if (decoded) {
     where.push(`
       (
-        COALESCE(p.published_at, p.created_at) < :cursorTs
+        COALESCE(p.published_at, p.created_at) > :cursorTs
         OR (
           COALESCE(p.published_at, p.created_at) = :cursorTs
-          AND p.id < :cursorId
+          AND p.id > :cursorId
         )
       )
     `);
@@ -140,7 +154,7 @@ async function listBlogs(db, { limit: limitRaw, cursor } = {}) {
     FROM blog_posts p
     LEFT JOIN blog_categories c ON c.id = p.category_id
     WHERE ${where.join(' AND ')}
-    ORDER BY COALESCE(p.published_at, p.created_at) DESC, p.id DESC
+    ORDER BY COALESCE(p.published_at, p.created_at) ASC, p.id ASC
     LIMIT :fetchLimit
     `,
     params
@@ -187,7 +201,7 @@ async function getBlogDetail(db, slug) {
     }
   }
 
-  const featured = pickThumbnailUrl(post, base);
+  const featured = pickDetailFeaturedUrl(post, base);
   const rawHtml = post.content_html || '';
   const safeHtml = sanitizePublicHtml(rawHtml);
   const content_html = absolutizeHtmlAssets(safeHtml, base);

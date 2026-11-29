@@ -21,6 +21,31 @@ function absoluteUploadUrl(siteBase, publicPath) {
 /**
  * Build src/sizes for responsive <img> from stored variants.
  */
+/**
+ * Mobile-friendly URL: list → ~400w, detail hero → ~800w, fallback to featured.
+ * @param {'list'|'detail'|'full'} context
+ */
+function pickImageUrlForContext({ featured, variants, siteBase, context = 'list' }) {
+  const v = parseVariants(variants) || {};
+  const abs = (url) => (url ? absoluteUploadUrl(siteBase, url) : null);
+
+  if (context === 'list') {
+    return (
+      abs(v.w400 || v.webp400) ||
+      abs(v.w800 || v.webp800) ||
+      abs(featured || v.original)
+    );
+  }
+  if (context === 'detail') {
+    return (
+      abs(v.w800 || v.webp800) ||
+      abs(v.w1200 || v.webp1200) ||
+      abs(featured || v.original)
+    );
+  }
+  return abs(featured || v.original);
+}
+
 function buildResponsiveImage({ featured, variants, siteBase }) {
   const v = parseVariants(variants) || {};
   const src = featured || v.original || '';
@@ -83,6 +108,7 @@ function buildArticleHeroImage({ featured, variants, ogImage, contentHtml, siteB
 module.exports = {
   parseVariants,
   absoluteUploadUrl,
+  pickImageUrlForContext,
   buildResponsiveImage,
   extractFirstImageSrc,
   buildArticleHeroImage,
