@@ -1,12 +1,14 @@
 'use strict';
 
+const { siteSeoConfig } = require('../config/siteSeoConfig');
+
 /** Known public site paths (must exist as Express routes). */
 const SITE_PAGES = Object.freeze([
   { path: '/', title: 'Home' },
   { path: '/about', title: 'About Us' },
   { path: '/programs', title: 'Programs' },
   { path: '/why-pemf', title: 'Why PEMF' },
-  { path: '/blog', title: 'Blog' },
+  { path: '/blog', title: siteSeoConfig.blogJournalName },
   { path: '/contact', title: 'Contact Us' },
 ]);
 

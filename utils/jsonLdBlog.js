@@ -146,7 +146,7 @@ function buildArticleGraph({ post, siteBaseUrl, defaultAuthor }) {
     base,
     items: [
       { name: 'Home', url: base },
-      { name: 'Blog', url: `${base}/blog` },
+      { name: siteSeoConfig.blogJournalName, url: `${base}/blog` },
       post.category_name && post.category_slug
         ? { name: post.category_name, url: `${base}/blog/category/${post.category_slug}` }
         : null,

@@ -1,9 +1,11 @@
 'use strict';
 
+const crypto = require('crypto');
 const { blogAiConfig } = require('../config/blogAiConfig');
 const blogRepository = require('./blogRepository');
 const { buildResponsiveImage, pickImageUrlForContext } = require('../utils/blogImageView');
 const { sanitizePublicHtml } = require('../utils/sanitizePublicHtml');
+const { replacePemfHealingAppBrand } = require('../utils/replacePemfHealingAppBrand');
 
 const DEFAULT_LIMIT = 10;
 const MAX_LIMIT = 20;
@@ -46,27 +48,27 @@ function parseLimit(raw) {
   return Math.min(n, MAX_LIMIT);
 }
 
-function sortTimestamp(row) {
-  return row.published_at || row.created_at;
+function randomSeed() {
+  return crypto.randomInt(1, 2147483646);
 }
 
-function encodeCursor(row) {
-  const ts = sortTimestamp(row);
-  const iso = ts ? new Date(ts).toISOString() : '';
-  const payload = { p: iso, i: Number(row.id) };
+/** Cursor for seeded random pagination: { s: seed, o: offset }. */
+function encodeRandomCursor({ seed, offset }) {
+  const payload = { s: Number(seed), o: Number(offset) };
   return Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
 }
 
-function decodeCursor(cursor) {
+function decodeRandomCursor(cursor) {
   if (!cursor || !String(cursor).trim()) return null;
   try {
     const json = Buffer.from(String(cursor).trim(), 'base64url').toString('utf8');
     const payload = JSON.parse(json);
-    const id = Number(payload.i);
-    if (!id || Number.isNaN(id)) return { invalid: true };
-    const publishedAt = payload.p ? String(payload.p) : null;
-    if (publishedAt && Number.isNaN(Date.parse(publishedAt))) return { invalid: true };
-    return { publishedAt, id };
+    const seed = Number(payload.s);
+    const offset = Number(payload.o);
+    if (!seed || Number.isNaN(seed) || offset < 0 || Number.isNaN(offset)) {
+      return { invalid: true };
+    }
+    return { seed, offset };
   } catch {
     return { invalid: true };
   }
@@ -105,9 +107,9 @@ function mapListRow(row, base) {
   const pub = row.published_at || row.created_at;
   return {
     id: row.id,
-    title: row.title,
+    title: replacePemfHealingAppBrand(row.title),
     slug: row.slug,
-    excerpt: row.excerpt || '',
+    excerpt: replacePemfHealingAppBrand(row.excerpt || ''),
     thumbnail_url: thumb,
     featured_image_url: heroPreview,
     category: mapCategory(row),
@@ -123,30 +125,23 @@ function absolutizeHtmlAssets(html, base) {
 
 async function listBlogs(db, { limit: limitRaw, cursor } = {}) {
   const limit = parseLimit(limitRaw);
-  const decoded = cursor ? decodeCursor(cursor) : null;
+  const decoded = cursor ? decodeRandomCursor(cursor) : null;
   if (decoded?.invalid) {
     const err = new Error('Invalid cursor');
     err.code = 'INVALID_CURSOR';
     throw err;
   }
 
-  const base = siteBase();
-  const params = { fetchLimit: limit + 1 };
-  const where = [PUBLIC_WHERE];
+  const seed = decoded ? decoded.seed : randomSeed();
+  const offset = decoded ? decoded.offset : 0;
 
-  if (decoded) {
-    where.push(`
-      (
-        COALESCE(p.published_at, p.created_at) > :cursorTs
-        OR (
-          COALESCE(p.published_at, p.created_at) = :cursorTs
-          AND p.id > :cursorId
-        )
-      )
-    `);
-    params.cursorTs = decoded.publishedAt ? new Date(decoded.publishedAt) : new Date(0);
-    params.cursorId = decoded.id;
-  }
+  const base = siteBase();
+  const params = {
+    seed,
+    offset,
+    fetchLimit: limit + 1,
+  };
+  const where = [PUBLIC_WHERE];
 
   const [rows] = await db.query(
     `
@@ -154,8 +149,8 @@ async function listBlogs(db, { limit: limitRaw, cursor } = {}) {
     FROM blog_posts p
     LEFT JOIN blog_categories c ON c.id = p.category_id
     WHERE ${where.join(' AND ')}
-    ORDER BY COALESCE(p.published_at, p.created_at) ASC, p.id ASC
-    LIMIT :fetchLimit
+    ORDER BY RAND(:seed)
+    LIMIT :fetchLimit OFFSET :offset
     `,
     params
   );
@@ -163,13 +158,17 @@ async function listBlogs(db, { limit: limitRaw, cursor } = {}) {
   const hasMore = rows.length > limit;
   const slice = hasMore ? rows.slice(0, limit) : rows;
   const blogs = slice.map((r) => mapListRow(r, base));
-  const next_cursor = hasMore && slice.length ? encodeCursor(slice[slice.length - 1]) : null;
+  const next_cursor =
+    hasMore && slice.length
+      ? encodeRandomCursor({ seed, offset: offset + limit })
+      : null;
 
   return {
     blogs,
     limit,
     has_more: hasMore,
     next_cursor,
+    shuffle_seed: seed,
   };
 }
 
@@ -204,12 +203,12 @@ async function getBlogDetail(db, slug) {
   const featured = pickDetailFeaturedUrl(post, base);
   const rawHtml = post.content_html || '';
   const safeHtml = sanitizePublicHtml(rawHtml);
-  const content_html = absolutizeHtmlAssets(safeHtml, base);
+  const content_html = replacePemfHealingAppBrand(absolutizeHtmlAssets(safeHtml, base));
   const pub = post.published_at || post.created_at;
 
   return {
     id: post.id,
-    title: post.title,
+    title: replacePemfHealingAppBrand(post.title),
     slug: post.slug,
     featured_image_url: featured,
     content_html,
@@ -224,8 +223,9 @@ module.exports = {
   DEFAULT_LIMIT,
   MAX_LIMIT,
   parseLimit,
-  encodeCursor,
-  decodeCursor,
+  encodeRandomCursor,
+  decodeRandomCursor,
+  randomSeed,
   listBlogs,
   getBlogDetail,
   siteBase,

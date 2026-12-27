@@ -4,8 +4,8 @@ const { describe, it } = require('node:test');
 const assert = require('node:assert');
 const {
   parseLimit,
-  encodeCursor,
-  decodeCursor,
+  encodeRandomCursor,
+  decodeRandomCursor,
   listBlogs,
   getBlogDetail,
 } = require('../services/blogMobileApiService');
@@ -19,22 +19,21 @@ describe('blog mobile API — pagination helpers', () => {
     assert.equal(parseLimit('99'), 20);
   });
 
-  it('encode/decode cursor round-trip', () => {
-    const row = { id: 42, published_at: new Date('2026-01-15T10:00:00.000Z') };
-    const cur = encodeCursor(row);
-    const dec = decodeCursor(cur);
-    assert.equal(dec.id, 42);
-    assert.equal(dec.publishedAt, row.published_at.toISOString());
+  it('encode/decode random cursor round-trip', () => {
+    const cur = encodeRandomCursor({ seed: 42, offset: 10 });
+    const dec = decodeRandomCursor(cur);
+    assert.equal(dec.seed, 42);
+    assert.equal(dec.offset, 10);
   });
 
-  it('decodeCursor marks garbage invalid', () => {
-    assert.deepEqual(decodeCursor('not-valid!!!'), { invalid: true });
-    assert.deepEqual(decodeCursor(encodeCursor({ id: 0, published_at: null })), { invalid: true });
+  it('decodeRandomCursor marks garbage invalid', () => {
+    assert.deepEqual(decodeRandomCursor('not-valid!!!'), { invalid: true });
+    assert.deepEqual(decodeRandomCursor(encodeRandomCursor({ seed: 0, offset: 0 })), { invalid: true });
   });
 });
 
 describe('blog mobile API — listBlogs', () => {
-  const olderRow = {
+  const rowA = {
     id: 2,
     title: 'B',
     slug: 'b',
@@ -47,7 +46,7 @@ describe('blog mobile API — listBlogs', () => {
     category_name: null,
     category_slug: null,
   };
-  const newerRow = {
+  const rowB = {
     id: 3,
     title: 'C',
     slug: 'c',
@@ -60,8 +59,6 @@ describe('blog mobile API — listBlogs', () => {
     category_name: 'PEMF',
     category_slug: 'pemf',
   };
-  /** Ascending publish order (oldest first). */
-  const sampleRows = [olderRow, newerRow];
 
   function mockDb(rowsSequence) {
     let call = 0;
@@ -74,23 +71,24 @@ describe('blog mobile API — listBlogs', () => {
     };
   }
 
-  it('returns has_more and next_cursor when extra row fetched', async () => {
-    const db = mockDb([sampleRows]);
+  it('returns has_more, next_cursor, and shuffle_seed on first page', async () => {
+    const db = mockDb([[rowA, rowB]]);
     const out = await listBlogs(db, { limit: 1 });
     assert.equal(out.blogs.length, 1);
     assert.equal(out.limit, 1);
     assert.equal(out.has_more, true);
     assert.ok(out.next_cursor);
-    assert.equal(out.blogs[0].slug, 'b');
+    assert.ok(out.shuffle_seed > 0);
   });
 
-  it('uses cursor on second page without duplicates', async () => {
-    const db = mockDb([[newerRow]]);
-    const first = encodeCursor(olderRow);
+  it('uses random cursor on second page', async () => {
+    const db = mockDb([[rowB]]);
+    const first = encodeRandomCursor({ seed: 99, offset: 1 });
     const out = await listBlogs(db, { limit: 10, cursor: first });
     assert.equal(out.blogs.length, 1);
     assert.equal(out.blogs[0].id, 3);
     assert.equal(out.has_more, false);
+    assert.equal(out.shuffle_seed, 99);
   });
 
   it('rejects invalid cursor', async () => {

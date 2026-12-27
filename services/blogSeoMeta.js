@@ -22,12 +22,13 @@ function buildListSeoMeta({ base, listBase, page, q, categoryName }) {
     canonicalPath = buildListUrl({ basePath: listBase || '/blog', page: pageNum, q: undefined, categorySlug: undefined });
   }
 
+  const journal = siteSeoConfig.blogJournalName;
   const title =
     pageNum > 1
-      ? `Blog — Page ${pageNum} | ${siteSeoConfig.siteName}`
+      ? `${journal} — Page ${pageNum} | ${siteSeoConfig.siteName}`
       : categoryName
-        ? `${categoryName} | Blog | ${siteSeoConfig.siteName}`
-        : `Blog | ${siteSeoConfig.siteName}`;
+        ? `${categoryName} | ${journal} | ${siteSeoConfig.siteName}`
+        : `${journal} | ${siteSeoConfig.siteName}`;
 
   const description = categoryName
     ? `Browse published articles in ${categoryName} from ${siteSeoConfig.siteName}.`

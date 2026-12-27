@@ -1,5 +1,6 @@
 'use strict';
 
+const crypto = require('crypto');
 const blogRepository = require('./blogRepository');
 const blogPublicCache = require('./blogPublicCache');
 const { DEFAULT_LIMIT, resolvePagination } = require('../utils/blogPagination');
@@ -13,8 +14,14 @@ const LIST_SELECT = `
   c.name AS category_name, c.slug AS category_slug
 `;
 
-function listCacheKey({ page, limit, q, categorySlug }) {
-  return `list:asc:${page}:${limit}:${categorySlug || ''}:${q || ''}`;
+function listCacheKey({ page, limit, q, categorySlug, seed }) {
+  return `list:rand:${seed}:${page}:${limit}:${categorySlug || ''}:${q || ''}`;
+}
+
+function resolveShuffleSeed(seedRaw) {
+  const n = parseInt(String(seedRaw || ''), 10);
+  if (n > 0 && n < 2147483647) return n;
+  return crypto.randomInt(1, 2147483646);
 }
 
 async function countPublishedPublic(db, { q, categorySlug } = {}) {
@@ -40,20 +47,21 @@ async function countPublishedPublic(db, { q, categorySlug } = {}) {
 }
 
 async function listPublishedPublic(db, options = {}) {
-  const { pageRaw, q, categorySlug } = options;
+  const { pageRaw, q, categorySlug, seedRaw } = options;
   const limit = DEFAULT_LIMIT;
+  const shuffleSeed = resolveShuffleSeed(seedRaw);
   const total = await countPublishedPublic(db, { q, categorySlug });
   const { page, invalidPage, totalPages, offset } = resolvePagination({
     pageRaw,
     total,
   });
 
-  const cacheKey = listCacheKey({ page, limit, q, categorySlug });
+  const cacheKey = listCacheKey({ page, limit, q, categorySlug, seed: shuffleSeed });
   const cached = blogPublicCache.get(cacheKey);
   if (cached) return { ...cached, fromCache: true };
 
   const where = [PUBLIC_FILTER];
-  const params = { limit, offset };
+  const params = { limit, offset, seed: shuffleSeed };
   if (categorySlug) {
     where.push('c.slug = :categorySlug');
     params.categorySlug = categorySlug;
@@ -69,7 +77,7 @@ async function listPublishedPublic(db, options = {}) {
     FROM blog_posts p
     LEFT JOIN blog_categories c ON c.id = p.category_id
     WHERE ${where.join(' AND ')}
-    ORDER BY COALESCE(p.published_at, p.created_at) ASC, p.id ASC
+    ORDER BY RAND(:seed)
     LIMIT :limit OFFSET :offset
     `,
     params
@@ -81,6 +89,7 @@ async function listPublishedPublic(db, options = {}) {
     invalidPage,
     q: q || '',
     categorySlug: categorySlug || '',
+    shuffleSeed,
   };
   if (!q) blogPublicCache.set(cacheKey, result);
   return result;

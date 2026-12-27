@@ -27,9 +27,10 @@ function resolvePagination({ pageRaw, total }) {
   return { page, limit, invalidPage, totalPages, offset: (page - 1) * limit };
 }
 
-function buildListUrl({ basePath, page, q, categorySlug }) {
+function buildListUrl({ basePath, page, q, categorySlug, seed }) {
   const path = basePath || '/blog';
   const params = new URLSearchParams();
+  if (seed) params.set('seed', String(seed));
   if (page && page > 1) params.set('page', String(page));
   if (q) params.set('q', q);
   if (categorySlug && basePath === '/blog') params.set('category', categorySlug);

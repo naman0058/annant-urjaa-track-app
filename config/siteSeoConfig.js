@@ -9,6 +9,8 @@ const siteSeoConfig = Object.freeze({
   defaultDescription:
     process.env.SITE_DEFAULT_DESCRIPTION ||
     'PEMF therapy, wellness programs, and recovery insights from Anannt Urjaa.',
+  /** Public blog section label (nav, hero, breadcrumbs, SEO). */
+  blogJournalName: 'The PEMF Journal',
 });
 
 module.exports = { siteSeoConfig };

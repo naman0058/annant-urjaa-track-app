@@ -12,6 +12,7 @@ const { blogAiConfig } = require('../config/blogAiConfig');
 const { buildListSeoMeta, buildArticleSeoMeta } = require('../services/blogSeoMeta');
 const { siteSeoConfig } = require('../config/siteSeoConfig');
 const { resolveInternalSuggestions } = require('../services/blogInternalLinksService');
+const { applyBrandToBlogRecord } = require('../utils/replacePemfHealingAppBrand');
 
 const router = express.Router();
 
@@ -27,16 +28,19 @@ function siteBase() {
 }
 
 function mapListPosts(rows, base) {
-  return (rows || []).map((p) => ({
-    ...p,
-    responsiveImage: p.featured_image
+  return (rows || []).map((p) => {
+    const branded = applyBrandToBlogRecord(p);
+    return {
+    ...branded,
+    responsiveImage: branded.featured_image
       ? buildResponsiveImage({
-          featured: p.featured_image,
-          variants: p.featured_image_variants,
+          featured: branded.featured_image,
+          variants: branded.featured_image_variants,
           siteBase: base,
         })
       : null,
-  }));
+  };
+  });
 }
 
 function formatShareUrl(path) {
@@ -47,6 +51,7 @@ function formatShareUrl(path) {
 async function renderBlogList(req, res, { categorySlug, category, pageTitle, pageDesc }) {
   const q = String(req.query.q || '').trim().slice(0, 120);
   const pageRaw = req.query.page;
+  const seedRaw = req.query.seed;
   const filterSlug =
     categorySlug || String(req.query.category || '').trim() || undefined;
 
@@ -59,10 +64,11 @@ async function renderBlogList(req, res, { categorySlug, category, pageTitle, pag
       }
     }
 
-    const { rows, pagination, invalidPage } = await blogPublic.listPublishedPublic(req.db, {
+    const { rows, pagination, invalidPage, shuffleSeed } = await blogPublic.listPublishedPublic(req.db, {
       pageRaw,
       q: q || undefined,
       categorySlug: filterSlug,
+      seedRaw,
     });
 
     if (invalidPage) {
@@ -102,6 +108,7 @@ async function renderBlogList(req, res, { categorySlug, category, pageTitle, pag
           page,
           q,
           categorySlug: categorySlug || undefined,
+          seed: shuffleSeed,
         }),
       pageMetaTitle: seoMeta.htmlTitle,
       pageMetaDescription: seoMeta.metaDescription,
@@ -125,7 +132,7 @@ router.get('/blog/category/:slug', async (req, res) => {
   return renderBlogList(req, res, {
     categorySlug: slug,
     category,
-    pageTitle: `${category.name} | Blog | Anannt Urjaa`,
+    pageTitle: `${category.name} | ${siteSeoConfig.blogJournalName} | Anannt Urjaa`,
     pageDesc: category.description || `Articles in ${category.name}.`,
   });
 });
@@ -143,6 +150,7 @@ router.get('/blog/:slug', async (req, res) => {
     }
 
     const base = siteBase();
+    post = applyBrandToBlogRecord(post);
     const seoMeta = buildArticleSeoMeta({ post, base });
     const canonical = seoMeta.canonical;
     const shareUrl = formatShareUrl(`/blog/${post.slug}`);

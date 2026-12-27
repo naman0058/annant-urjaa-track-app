@@ -9,6 +9,7 @@ const morgan = require('morgan')
 const helmet = require('helmet')
 const expressLayouts = require('express-ejs-layouts');
 const fs = require('fs');
+const { siteSeoConfig } = require('./config/siteSeoConfig')
 const app = express()
 
 
@@ -80,6 +81,7 @@ app.use(async (req, res, next) => {
   req.db = pool
   res.locals.flash = { success: req.flash('success'), error: req.flash('error') }
   res.locals.session = req.session
+  res.locals.blogJournalName = siteSeoConfig.blogJournalName
   next()
 })
 
