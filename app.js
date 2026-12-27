@@ -82,6 +82,7 @@ app.use(async (req, res, next) => {
   res.locals.flash = { success: req.flash('success'), error: req.flash('error') }
   res.locals.session = req.session
   res.locals.blogJournalName = siteSeoConfig.blogJournalName
+  res.locals.androidAppStoreUrl = siteSeoConfig.androidAppStoreUrl
   next()
 })
 

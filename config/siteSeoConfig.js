@@ -11,6 +11,9 @@ const siteSeoConfig = Object.freeze({
     'PEMF therapy, wellness programs, and recovery insights from Anannt Urjaa.',
   /** Public blog section label (nav, hero, breadcrumbs, SEO). */
   blogJournalName: 'The PEMF Journal',
+  androidAppStoreUrl:
+    process.env.ANDROID_APP_STORE_URL ||
+    'https://play.google.com/store/apps/details?id=com.anannt.urjaa&hl=en_IN',
 });
 
 module.exports = { siteSeoConfig };
