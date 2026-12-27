@@ -133,25 +133,21 @@
 
 .blog-article-hero__figure {
   margin: 0;
-  border-radius: var(--ba-radius-lg);
-  overflow: hidden;
-  box-shadow: var(--ba-shadow);
-  border: 1px solid var(--ba-border);
-  background: #ebe6df;
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
   position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 120px;
+  display: block;
+  line-height: 0;
 }
 
 .blog-article-hero__figure img {
   width: 100%;
   height: auto;
   max-height: min(72vh, 520px);
-  object-fit: contain;
-  object-position: center center;
   display: block;
+  border-radius: 20px;
 }
 
 .blog-article-hero__figure.is-placeholder::after {
