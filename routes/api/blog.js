@@ -13,9 +13,14 @@ function weakEtagFromBody(body) {
 
 router.get('/blogs', async (req, res) => {
   try {
-    const { limit, cursor } = req.query;
-    const payload = await listBlogs(req.db, { limit, cursor });
-    res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=120');
+    const { limit, cursor, q } = req.query;
+    const payload = await listBlogs(req.db, { limit, cursor, q });
+    const searchQ = String(q || '').trim();
+    if (searchQ) {
+      res.set('Cache-Control', 'public, max-age=30, stale-while-revalidate=90');
+    } else {
+      res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=120');
+    }
     return res.json(payload);
   } catch (err) {
     if (err.code === 'INVALID_CURSOR') {

@@ -6,6 +6,12 @@ const blogRepository = require('./blogRepository');
 const { buildResponsiveImage, pickImageUrlForContext } = require('../utils/blogImageView');
 const { sanitizePublicHtml } = require('../utils/sanitizePublicHtml');
 const { replacePemfHealingAppBrand } = require('../utils/replacePemfHealingAppBrand');
+const {
+  normalizeSearchQuery,
+  buildFulltextBooleanQuery,
+  hasOnlyShortTokens,
+} = require('../utils/blogSearchQuery');
+const blogSearchCache = require('./blogSearchCache');
 
 const DEFAULT_LIMIT = 10;
 const MAX_LIMIT = 20;
@@ -63,12 +69,102 @@ function decodeRandomCursor(cursor) {
   try {
     const json = Buffer.from(String(cursor).trim(), 'base64url').toString('utf8');
     const payload = JSON.parse(json);
+    if (payload.t === 's') return { invalid: true };
     const seed = Number(payload.s);
     const offset = Number(payload.o);
     if (!seed || Number.isNaN(seed) || offset < 0 || Number.isNaN(offset)) {
       return { invalid: true };
     }
     return { seed, offset };
+  } catch {
+    return { invalid: true };
+  }
+}
+
+const FT_MATCH_EXPR =
+  'MATCH(p.title, p.excerpt, p.meta_description, p.content_text) AGAINST (:ft IN BOOLEAN MODE)';
+
+function isFulltextSetupError(err) {
+  const code = err && (err.code || err.errno);
+  if (code === 'ER_FT_MATCHING_KEY_NOT_FOUND' || code === 1191) return true;
+  const msg = String(err && err.message);
+  return /FULLTEXT/i.test(msg);
+}
+
+async function fetchSearchRowsLike(db, { limit, offset, q }) {
+  const fetchLimit = limit + 1;
+  const like = `%${q}%`;
+  const likePrefix = `${q}%`;
+  const [rows] = await db.query(
+    `
+    SELECT ${LIST_SELECT}
+    FROM blog_posts p
+    LEFT JOIN blog_categories c ON c.id = p.category_id
+    WHERE ${PUBLIC_WHERE}
+      AND (
+        p.title LIKE :like OR p.excerpt LIKE :like OR p.meta_description LIKE :like
+      )
+    ORDER BY
+      (CASE
+        WHEN p.title LIKE :likePrefix THEN 0
+        WHEN p.title LIKE :like THEN 1
+        ELSE 2
+      END),
+      COALESCE(p.published_at, p.created_at) DESC,
+      p.id DESC
+    LIMIT :fetchLimit OFFSET :offset
+    `,
+    { like, likePrefix, fetchLimit, offset }
+  );
+  return rows;
+}
+
+async function fetchSearchRowsFulltext(db, { limit, offset, ftQuery }) {
+  const fetchLimit = limit + 1;
+  const [rows] = await db.query(
+    `
+    SELECT ${LIST_SELECT},
+      ${FT_MATCH_EXPR} AS _relevance
+    FROM blog_posts p
+    LEFT JOIN blog_categories c ON c.id = p.category_id
+    WHERE ${PUBLIC_WHERE} AND ${FT_MATCH_EXPR}
+    ORDER BY _relevance DESC, COALESCE(p.published_at, p.created_at) DESC, p.id DESC
+    LIMIT :fetchLimit OFFSET :offset
+    `,
+    { ft: ftQuery, fetchLimit, offset }
+  );
+  return rows;
+}
+
+async function fetchSearchRows(db, { limit, offset, q }) {
+  const ftQuery = buildFulltextBooleanQuery(q);
+  const preferLike = hasOnlyShortTokens(q, 4);
+
+  if (ftQuery && !preferLike) {
+    try {
+      return await fetchSearchRowsFulltext(db, { limit, offset, ftQuery });
+    } catch (err) {
+      if (!isFulltextSetupError(err)) throw err;
+    }
+  }
+  return fetchSearchRowsLike(db, { limit, offset, q });
+}
+
+/** Cursor for search pagination: { t: 's', o: offset }. Query `q` is sent on every request. */
+function encodeSearchCursor({ offset }) {
+  const payload = { t: 's', o: Number(offset) };
+  return Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+}
+
+function decodeSearchCursor(cursor) {
+  if (!cursor || !String(cursor).trim()) return { offset: 0 };
+  try {
+    const json = Buffer.from(String(cursor).trim(), 'base64url').toString('utf8');
+    const payload = JSON.parse(json);
+    if (payload.t !== 's') return { invalid: true };
+    const offset = Number(payload.o);
+    if (offset < 0 || Number.isNaN(offset)) return { invalid: true };
+    return { offset };
   } catch {
     return { invalid: true };
   }
@@ -123,8 +219,44 @@ function absolutizeHtmlAssets(html, base) {
   return String(html).replace(/(\s(?:src|href)\s*=\s*["'])(\/[^"']+)/gi, `$1${base}$2`);
 }
 
-async function listBlogs(db, { limit: limitRaw, cursor } = {}) {
+async function listBlogsSearch(db, { limit, cursor, q }) {
+  const decoded = cursor ? decodeSearchCursor(cursor) : { offset: 0 };
+  if (decoded.invalid) {
+    const err = new Error('Invalid cursor');
+    err.code = 'INVALID_CURSOR';
+    throw err;
+  }
+
+  const offset = decoded.offset;
+  const cached = blogSearchCache.get(q, limit, offset);
+  if (cached) return cached;
+
+  const rows = await fetchSearchRows(db, { limit, offset, q });
+  const base = siteBase();
+
+  const hasMore = rows.length > limit;
+  const slice = hasMore ? rows.slice(0, limit) : rows;
+  const blogs = slice.map((r) => mapListRow(r, base));
+  const next_cursor = hasMore && slice.length ? encodeSearchCursor({ offset: offset + limit }) : null;
+
+  const payload = {
+    blogs,
+    limit,
+    has_more: hasMore,
+    next_cursor,
+    q,
+  };
+  blogSearchCache.set(q, limit, offset, payload);
+  return payload;
+}
+
+async function listBlogs(db, { limit: limitRaw, cursor, q: qRaw } = {}) {
   const limit = parseLimit(limitRaw);
+  const q = normalizeSearchQuery(qRaw);
+  if (q) {
+    return listBlogsSearch(db, { limit, cursor, q });
+  }
+
   const decoded = cursor ? decodeRandomCursor(cursor) : null;
   if (decoded?.invalid) {
     const err = new Error('Invalid cursor');
@@ -225,6 +357,9 @@ module.exports = {
   parseLimit,
   encodeRandomCursor,
   decodeRandomCursor,
+  encodeSearchCursor,
+  decodeSearchCursor,
+  normalizeSearchQuery,
   randomSeed,
   listBlogs,
   getBlogDetail,

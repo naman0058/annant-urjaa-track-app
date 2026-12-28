@@ -6,6 +6,8 @@ const {
   parseLimit,
   encodeRandomCursor,
   decodeRandomCursor,
+  encodeSearchCursor,
+  decodeSearchCursor,
   listBlogs,
   getBlogDetail,
 } = require('../services/blogMobileApiService');
@@ -102,6 +104,31 @@ describe('blog mobile API — listBlogs', () => {
     assert.deepEqual(out.blogs, []);
     assert.equal(out.has_more, false);
     assert.equal(out.next_cursor, null);
+  });
+
+  it('search returns matches with search cursor and q echo', async () => {
+    const db = mockDb([[rowA]]);
+    const out = await listBlogs(db, { limit: 10, q: 'resonance' });
+    assert.equal(out.blogs.length, 1);
+    assert.equal(out.q, 'resonance');
+    assert.ok(!('shuffle_seed' in out));
+  });
+
+  it('search paginates with encoded cursor', async () => {
+    const db = mockDb([[rowB]]);
+    const cur = encodeSearchCursor({ offset: 10 });
+    const out = await listBlogs(db, { limit: 10, q: 'pemf', cursor: cur });
+    assert.equal(out.blogs[0].slug, 'c');
+    assert.equal(out.q, 'pemf');
+  });
+
+  it('rejects random cursor when q is set', async () => {
+    const db = mockDb([[]]);
+    const randomCur = encodeRandomCursor({ seed: 5, offset: 0 });
+    await assert.rejects(
+      () => listBlogs(db, { q: 'test', cursor: randomCur }),
+      (e) => e.code === 'INVALID_CURSOR'
+    );
   });
 });
 

@@ -20,6 +20,11 @@ function set(key, value) {
 
 function bustAll() {
   store.clear();
+  try {
+    require('./blogSearchCache').bustAll();
+  } catch {
+    /* optional */
+  }
 }
 
 module.exports = { get, set, bustAll, TTL_MS };
