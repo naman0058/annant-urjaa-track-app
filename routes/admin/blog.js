@@ -206,6 +206,7 @@ function countBlogActiveFilters(filters) {
   let n = 0;
   if (String(filters.q || '').trim()) n++;
   if (filters.status && filters.status !== 'all') n++;
+  if (filters.image && filters.image !== 'all') n++;
   if (filters.sort && filters.sort !== 'updated_at') n++;
   if (filters.dir && filters.dir !== 'desc') n++;
   if (filters.limit && Number(filters.limit) !== 20) n++;
@@ -220,6 +221,7 @@ router.get('/', requireAuth, async (req, res) => {
   const filters = {
     q: String(req.query.q || '').trim(),
     status: String(req.query.status || 'all'),
+    image: String(req.query.image || 'all'),
     sort: String(req.query.sort || 'updated_at'),
     dir: String(req.query.dir || 'desc'),
     limit: String(req.query.limit || '20'),
@@ -228,13 +230,26 @@ router.get('/', requireAuth, async (req, res) => {
   const limit = filters.limit;
 
   try {
-    const { rows, pagination } = await blogRepository.listPosts(req.db, {
+    const { getAdminSiteBaseUrl } = require('../../utils/adminSiteBase');
+    const { resolveFeaturedImageForAdmin } = require('../../utils/blogAdminImageUrl');
+    const siteBase = getAdminSiteBaseUrl();
+    const { rows: rawRows, pagination } = await blogRepository.listPosts(req.db, {
       ...filters,
       page,
       limit,
     });
+    const rows = rawRows.map((p) => {
+      const img = resolveFeaturedImageForAdmin(p.featured_image, siteBase);
+      return {
+        ...p,
+        admin_featured_src: img.src,
+        admin_featured_pending: img.pending,
+      };
+    });
     const queuedAi = await blogAiService.countQueued(req.db).catch(() => 0);
     const publishedCount = await blogRepository.countPublishedPosts(req.db).catch(() => 0);
+    const { getBlogFeaturedImageStats } = require('../../services/blogAdminImageStats');
+    const blogImageStats = await getBlogFeaturedImageStats(req.db).catch(() => null);
     res.render('admin/blog-list', {
       title: 'Blog',
       posts: rows,
@@ -242,6 +257,7 @@ router.get('/', requireAuth, async (req, res) => {
       filters,
       queuedAi,
       publishedCount,
+      blogImageStats,
       activeFilterCount: countBlogActiveFilters(filters),
       datasetEmpty: Number(pagination.total) === 0 && !blogListHasUserFilters(filters),
     });
@@ -255,6 +271,7 @@ router.get('/', requireAuth, async (req, res) => {
       filters,
       queuedAi: 0,
       publishedCount: 0,
+      blogImageStats: null,
       activeFilterCount: countBlogActiveFilters(filters),
       datasetEmpty: false,
     });

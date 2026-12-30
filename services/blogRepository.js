@@ -35,7 +35,7 @@ function jsonColumnForDb(value) {
 
 const NOT_DELETED = 'deleted_at IS NULL';
 
-async function listPosts(db, { q, status, page, limit, sort, dir }) {
+async function listPosts(db, { q, status, image, page, limit, sort, dir }) {
   const safeLimit = Math.min(Math.max(parseInt(limit, 10) || 20, 5), 100);
   const safePage = Math.max(parseInt(page, 10) || 1, 1);
   const offset = (safePage - 1) * safeLimit;
@@ -54,6 +54,11 @@ async function listPosts(db, { q, status, page, limit, sort, dir }) {
   if (status && status !== 'all') {
     where.push('status = :status');
     params.status = status;
+  }
+  if (image === 'missing') {
+    where.push("(featured_image IS NULL OR TRIM(featured_image) = '')");
+  } else if (image === 'has') {
+    where.push("(featured_image IS NOT NULL AND TRIM(featured_image) <> '')");
   }
 
   const whereSql = `WHERE ${where.join(' AND ')}`;

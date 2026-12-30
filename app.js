@@ -10,6 +10,7 @@ const helmet = require('helmet')
 const expressLayouts = require('express-ejs-layouts');
 const fs = require('fs');
 const { siteSeoConfig } = require('./config/siteSeoConfig')
+const { getAdminSiteBaseUrl } = require('./utils/adminSiteBase')
 const app = express()
 
 
@@ -83,6 +84,7 @@ app.use(async (req, res, next) => {
   res.locals.session = req.session
   res.locals.blogJournalName = siteSeoConfig.blogJournalName
   res.locals.androidAppStoreUrl = siteSeoConfig.androidAppStoreUrl
+  res.locals.siteBaseUrl = getAdminSiteBaseUrl()
   next()
 })
 

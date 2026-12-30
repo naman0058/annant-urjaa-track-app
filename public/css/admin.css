@@ -3146,6 +3146,47 @@
   background: var(--it-surface-muted);
 }
 
+.admin-app [data-blog] .blogThumb--pending {
+  color: var(--it-warning, #c9a03b);
+  font-weight: 700;
+  border-color: rgba(201, 160, 59, 0.45);
+}
+
+.admin-app [data-blog] .blogImageStats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--it-border);
+  background: var(--it-surface-muted);
+  font-size: 13px;
+  color: var(--it-text-muted);
+}
+
+.admin-app [data-blog] .blogImageStats__label {
+  color: var(--it-text);
+  font-weight: 600;
+}
+
+.admin-app [data-blog] .blogImageStats__pending {
+  color: var(--it-warning, #c9a03b);
+  font-weight: 600;
+}
+
+.admin-app [data-blog] .blogImageStats__base {
+  font-size: 11px;
+  opacity: 0.9;
+}
+
+.admin-app [data-blog] .blogImageStats__link {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 600;
+}
+
 .admin-app [data-blog] .col-name {
   max-width: 260px;
 }

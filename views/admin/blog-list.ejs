@@ -1,11 +1,14 @@
 <%
   const f = filters || {};
-  const FILTER_KEYS = ['q', 'status', 'sort', 'dir', 'limit'];
+  const FILTER_KEYS = ['q', 'status', 'image', 'sort', 'dir', 'limit'];
+  const imgStats = typeof blogImageStats !== 'undefined' && blogImageStats ? blogImageStats : null;
+  const siteBase = typeof siteBaseUrl !== 'undefined' ? siteBaseUrl : 'https://anannturjaa.com';
   const activeCount = (() => {
     if (typeof activeFilterCount === 'number') return activeFilterCount;
     let n = 0;
     if (String(f.q || '').trim()) n++;
     if (f.status && f.status !== 'all') n++;
+    if (f.image && f.image !== 'all') n++;
     if (f.sort && f.sort !== 'updated_at') n++;
     if (f.dir && f.dir !== 'desc') n++;
     if (f.limit && Number(f.limit) !== 20) n++;
@@ -53,9 +56,28 @@
     </div>
   </header>
 
+  <% if (imgStats) { %>
+    <div class="blogImageStats" role="status">
+      <span class="blogImageStats__label">Featured images</span>
+      <span class="mono"><%= imgStats.ok %></span> on server
+      · <span class="blogImageStats__pending"><%= imgStats.pending %> pending</span>
+      <% if (imgStats.pending > 0) { %>
+        <span class="blogImageStats__detail">(
+          <%= imgStats.missing %> no image
+          <% if (imgStats.wrong_url) { %> · <%= imgStats.wrong_url %> wrong URL<% } %>
+          <% if (imgStats.file_missing) { %> · <%= imgStats.file_missing %> file missing on server<% } %>
+        )</span>
+      <% } %>
+      · base <code class="mono blogImageStats__base"><%= siteBase %>/uploads/blog/</code>
+      <% if (imgStats.pending > 0) { %>
+        <a class="blogImageStats__link" href="/admin/blog?image=missing">Show missing</a>
+      <% } %>
+    </div>
+  <% } %>
+
   <section class="panel panel--compact blogDataTable">
     <%- include('../partials/admin/blog-table', {
-      posts, filters: f, pagination, datasetEmpty, qsBase, listReturnQs, canWrite, activeFilterCount: activeCount, queuedAi, blogAdmin: ba
+      posts, filters: f, pagination, datasetEmpty, qsBase, listReturnQs, canWrite, activeFilterCount: activeCount, queuedAi, blogAdmin: ba, siteBaseUrl: siteBase
     }) %>
   </section>
 

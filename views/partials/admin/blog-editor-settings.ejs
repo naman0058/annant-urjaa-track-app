@@ -3,6 +3,21 @@
   const isEdit = mode === 'edit' && p.id;
   const ba = typeof blogAdmin !== 'undefined' ? blogAdmin : {};
   const tagNames = (postTags || []).map((t) => t.name).join(', ');
+  const base = (typeof siteBaseUrl !== 'undefined' && siteBaseUrl)
+    ? String(siteBaseUrl).replace(/\/$/, '')
+    : 'https://anannturjaa.com';
+  let thumbPreview = '';
+  if (p.featured_image) {
+    let s = String(p.featured_image).trim();
+    if (/^https?:\/\//i.test(s)) {
+      try {
+        const u = new URL(s);
+        if (u.pathname && u.pathname.includes('/uploads/blog')) s = u.pathname;
+      } catch { s = ''; }
+    }
+    if (s && s.startsWith('/uploads/blog/')) thumbPreview = base + (s.startsWith('/') ? s : '/' + s);
+    else if (s && /^https?:\/\//i.test(String(p.featured_image))) thumbPreview = String(p.featured_image).trim();
+  }
 %>
 <aside class="blogEditor__settingsAside" aria-label="Post settings">
   <details class="blogEditor__accordion panel panel--compact" open>
@@ -11,7 +26,7 @@
       <div class="blogEditor__thumbDrop" id="blogThumbDrop">
         <div class="blogEditor__thumbFrame">
           <% if (p.featured_image) { %>
-            <img class="blogEditor__thumb" id="blogThumbPreview" src="<%= p.featured_image %>" alt="">
+            <img class="blogEditor__thumb" id="blogThumbPreview" src="<%= thumbPreview || p.featured_image %>" alt="">
             <div class="blogEditor__thumbPlaceholder" id="blogThumbEmpty" hidden>No image</div>
           <% } else { %>
             <img class="blogEditor__thumb" id="blogThumbPreview" alt="" hidden>

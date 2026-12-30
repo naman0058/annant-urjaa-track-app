@@ -18,10 +18,13 @@
     const map = { published: 'success', draft: 'info', review: 'warning', scheduled: 'warning', archived: 'danger', inactive: 'danger' };
     return map[String(s).toLowerCase()] || 'info';
   };
-  const imgSrc = (p) => {
-    if (!p) return '';
-    if (String(p).startsWith('http')) return p;
-    return '/' + String(p).replace(/^\/+/, '');
+  const pendingTitle = (reason) => {
+    const map = {
+      missing: 'No featured image',
+      wrong_url: 'Wrong or local URL — re-upload on live server',
+      file_missing: 'File missing under public/uploads/blog on server',
+    };
+    return map[reason] || 'Image pending';
   };
 %>
 <div class="panel__body blogTableBody<%= hasRows ? '' : ' panel__body--empty panel__body--emptyBlog' %>">
@@ -67,14 +70,15 @@
         </thead>
         <tbody>
           <% rows.forEach((p) => {
-            const src = imgSrc(p.featured_image);
+            const src = p.admin_featured_src || '';
+            const pend = p.admin_featured_pending || '';
           %>
             <tr data-blog-row="<%= p.id %>">
               <td class="col-thumb">
                 <% if (src) { %>
-                  <img class="blogThumb" src="<%= src %>" alt="" width="36" height="36" loading="lazy">
+                  <img class="blogThumb" src="<%= src %>" alt="" width="36" height="36" loading="lazy" decoding="async">
                 <% } else { %>
-                  <span class="blogThumb blogThumb--empty" aria-hidden="true">—</span>
+                  <span class="blogThumb blogThumb--empty blogThumb--pending" title="<%= pendingTitle(pend) %>" aria-label="Image pending">!</span>
                 <% } %>
               </td>
               <td class="col-name">
