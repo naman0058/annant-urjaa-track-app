@@ -17,8 +17,10 @@
         <span class="field__label">Featured image</span>
         <select class="select select--compact" name="image">
           <option value="all" <%= (f.image||'all')==='all'?'selected':'' %>>Any</option>
-          <option value="has" <%= f.image==='has'?'selected':'' %>>Has image path</option>
-          <option value="missing" <%= f.image==='missing'?'selected':'' %>>Missing / pending</option>
+          <option value="ok" <%= f.image==='ok'?'selected':'' %>>Image on server (OK)</option>
+          <option value="pending" <%= f.image==='pending'?'selected':'' %>>Pending — not updated / missing file</option>
+          <option value="missing" <%= f.image==='missing'?'selected':'' %>>No image path only</option>
+          <option value="has" <%= f.image==='has'?'selected':'' %>>Has path in DB (any)</option>
         </select>
       </label>
       <label class="field">

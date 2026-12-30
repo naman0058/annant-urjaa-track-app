@@ -70,7 +70,7 @@
       <% } %>
       · base <code class="mono blogImageStats__base"><%= siteBase %>/uploads/blog/</code>
       <% if (imgStats.pending > 0) { %>
-        <a class="blogImageStats__link" href="/admin/blog?image=missing">Show missing</a>
+        <a class="blogImageStats__link" href="/admin/blog?image=pending<%= f.status && f.status !== 'all' ? '&status=' + encodeURIComponent(f.status) : '' %>">Show pending only</a>
       <% } %>
     </div>
   <% } %>

@@ -59,6 +59,32 @@ async function listPosts(db, { q, status, image, page, limit, sort, dir }) {
     where.push("(featured_image IS NULL OR TRIM(featured_image) = '')");
   } else if (image === 'has') {
     where.push("(featured_image IS NOT NULL AND TRIM(featured_image) <> '')");
+  } else if (image === 'pending' || image === 'ok') {
+    const { getPendingFeaturedImagePostIds } = require('./blogAdminImageStats');
+    const pendingIds = await getPendingFeaturedImagePostIds(db);
+    if (image === 'pending') {
+      if (!pendingIds.length) {
+        return {
+          rows: [],
+          pagination: { page: safePage, limit: safeLimit, total: 0 },
+        };
+      }
+      where.push('id IN (:pendingIds)');
+      params.pendingIds = pendingIds;
+    } else {
+      const { getBlogFeaturedImageStats } = require('./blogAdminImageStats');
+      const [allRows] = await db.query(`SELECT id FROM blog_posts WHERE ${NOT_DELETED}`);
+      const pendingSet = new Set(pendingIds);
+      const okIds = allRows.map((r) => r.id).filter((id) => !pendingSet.has(id));
+      if (!okIds.length) {
+        return {
+          rows: [],
+          pagination: { page: safePage, limit: safeLimit, total: 0 },
+        };
+      }
+      where.push('id IN (:okIds)');
+      params.okIds = okIds;
+    }
   }
 
   const whereSql = `WHERE ${where.join(' AND ')}`;

@@ -1,6 +1,8 @@
 'use strict';
 
-const { resolveFeaturedImageForAdmin } = require('../utils/blogAdminImageUrl');
+const {
+  resolveFeaturedImageForAdmin,
+} = require('../utils/blogAdminImageUrl');
 const { getAdminSiteBaseUrl } = require('../utils/adminSiteBase');
 
 async function getBlogFeaturedImageStats(db) {
@@ -44,4 +46,17 @@ async function getBlogFeaturedImageStats(db) {
   };
 }
 
-module.exports = { getBlogFeaturedImageStats };
+async function getPendingFeaturedImagePostIds(db) {
+  const [rows] = await db.query(
+    `SELECT id, featured_image FROM blog_posts WHERE deleted_at IS NULL ORDER BY id`
+  );
+  const siteBase = getAdminSiteBaseUrl();
+  const ids = [];
+  for (const row of rows) {
+    const { pending } = resolveFeaturedImageForAdmin(row.featured_image, siteBase);
+    if (pending) ids.push(row.id);
+  }
+  return ids;
+}
+
+module.exports = { getBlogFeaturedImageStats, getPendingFeaturedImagePostIds };
